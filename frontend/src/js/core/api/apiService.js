@@ -6,6 +6,13 @@
 import { apiClient } from './ApiClient.js';
 
 class ApiService {
+  static getProfileIndications(id) {
+    return apiClient.get(`/students/${id}/profile-indications`);
+  }
+  static sendProfileIndications(id,enrollmentId) {
+    return apiClient.post(`/students/${id}/profile-indications`,{enrollmentId});
+  }
+
   static async getWeekendGroup(cycleId, instructorId) {
     return apiClient.get(`/course-cycles/${encodeURIComponent(cycleId)}/weekend-group/${encodeURIComponent(instructorId)}`);
   }

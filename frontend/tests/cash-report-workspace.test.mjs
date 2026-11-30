@@ -58,3 +58,12 @@ test('cobros no muestran columnas academicas ni sumas de saldos por movimiento',
  assert(!document.getElementById('cash-report-totals').textContent.includes('Saldo pendiente'));
  let resolve;apiClient.get=()=>new Promise(r=>resolve=r);const pending=panel.load();panel.unmount();resolve({success:true,data:report([row('tardio')])});await pending;assert(!document.getElementById('cash-report-body').textContent.includes('tardio'));
 });
+
+test('referido actualiza el reporte y se conserva al exportar',async()=>{
+ apiClient.get=async url=>{requests.push(url);const result=report([row('referido',{referrer_name:'Persona referente'})]);result.options.referrers=[{value:branch,label:'Persona referente'}];return {success:true,data:result};};
+ const panel=await open();const field=panel.form.elements.namedItem('referrer');field.value=branch;field.dispatchEvent(new dom.window.Event('change',{bubbles:true}));
+ assert(panel.exportButton.disabled);await new Promise(resolve=>setTimeout(resolve,220));
+ assert.equal(new URL(requests.at(-1),'http://local').searchParams.get('referrer'),branch);
+ assert.match(document.getElementById('cash-report-body').textContent,/Persona referente/);
+ await panel.export();assert.equal(new URL(downloads.at(-1),'http://local').searchParams.get('referrer'),branch);
+});

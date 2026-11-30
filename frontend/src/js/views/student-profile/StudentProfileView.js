@@ -336,6 +336,16 @@ class StudentProfileView extends Component {
                   </div>
                   <p class="credential-security-note">Por seguridad, la contraseña actual no se almacena ni se puede consultar. Una nueva contraseña temporal se muestra una sola vez al restablecerla.</p>
                 ` : '<p class="empty-state-text">Este estudiante todavía no tiene una cuenta de acceso creada.</p>'}
+                ${canResetStudentAccess && (student.enrollments || []).some(e => e.status === 'activo') ? `
+                  <div class="student-indications">
+                    <h4>Horarios e indicaciones por correo</h4>
+                    <p>Destino: ${escapeHtml(student.email || 'Sin correo registrado')}. Incluye los horarios actuales; no incluye contraseñas ni comprobantes.</p>
+                    <label for="indications-enrollment">Matrícula</label>
+                    <select id="indications-enrollment" class="form-input">${student.enrollments.filter(e => e.status === 'activo').map(e => `<option value="${escapeHtml(e.id)}">${escapeHtml(e.course_name || 'Curso')} · ${escapeHtml(e.enrollment_date ? DateHelper.format(e.enrollment_date,'DD/MM/YYYY') : '')}</option>`).join('')}</select>
+                    <p id="indications-status" role="status" aria-live="polite">Consultando último envío…</p>
+                    <button type="button" class="btn btn-secondary" id="send-student-indications" disabled>Enviar horarios e indicaciones</button>
+                  </div>
+                ` : ''}
               </div>
             </div>
           </div>
@@ -528,6 +538,7 @@ class StudentProfileView extends Component {
       }
     });
 
+    this.bindIndicationsEmail(studentId);
     document.getElementById('reset-student-access-btn')?.addEventListener('click', () => {
       this.openResetStudentAccessModal(studentId);
     });
@@ -1144,6 +1155,46 @@ class StudentProfileView extends Component {
       window.dispatchEvent(new CustomEvent('erp:dataChanged', { detail: { collection: 'students', action: 'deleted' } }));
       window.dispatchEvent(new PopStateEvent('popstate'));
     });
+  }
+
+  async bindIndicationsEmail(studentId) {
+    const button=document.getElementById('send-student-indications');
+    const select=document.getElementById('indications-enrollment');
+    const status=document.getElementById('indications-status');
+    if(!button || !select || !status) return;
+    let records=[],busy=false,available=false,cooldownTimer;
+    const update=()=>{
+      const record=records.find(row=>row.enrollment_id===select.value);
+      const blocked=['PROCESSING','UNKNOWN'].includes(record?.status);
+      const cooldown=record && Date.now()-new Date(record.created_at).getTime()<300000;
+      clearTimeout(cooldownTimer);
+      if(cooldown) cooldownTimer=setTimeout(()=>{if(button.isConnected) update();},Math.max(1,300001-(Date.now()-new Date(record.created_at).getTime())));
+      button.disabled=busy || !available || !this.student.email || blocked || Boolean(cooldown);
+      button.textContent=busy?'Enviando…':record?.status==='SENT'?'Reenviar horarios e indicaciones':'Enviar horarios e indicaciones';
+      status.textContent=blocked?'Envío pendiente de revisión. No se repetirá automáticamente.':record?.status==='SENT'?`Último envío: ${new Date(record.completed_at).toLocaleString('es-EC')}.${cooldown?' Espera 5 minutos desde la última solicitud para reenviar.':''}`:cooldown?'Espera 5 minutos desde la última solicitud.':'Sin envío confirmado para esta matrícula.';
+    };
+    const load=async()=>{
+      const result=await ApiService.getProfileIndications(studentId);
+      if(!result.success) throw new Error(result.error || 'No se pudo consultar el estado del correo.');
+      records=result.data || [];available=true;update();
+    };
+    select.addEventListener('change',update);
+    button.addEventListener('click',async()=>{
+      if(button.disabled || busy) return;
+      busy=true;select.disabled=true;update();
+      let message;
+      try {
+        const result=await ApiService.sendProfileIndications(studentId,select.value);
+        if(!result.success) throw new Error(result.error || 'No se pudo confirmar el envío.');
+        message='Correo aceptado para envío. Revisa también la carpeta de spam.';
+      } catch(error) { message=error.message; }
+      finally {
+        busy=false;select.disabled=false;
+        try { await load();status.textContent+=` ${message}`; }
+        catch(error) { available=false;update();status.textContent=`${message} No se pudo actualizar el estado; vuelve a abrir el perfil antes de reintentar.`; }
+      }
+    });
+    try { await load(); } catch(error) { status.textContent=error.message; }
   }
 
   async openResetStudentAccessModal(studentId) {

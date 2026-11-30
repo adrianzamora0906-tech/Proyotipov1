@@ -33,6 +33,22 @@ router.post('/:id/additional-practices', requirePermission('STUDENT_CREATE'), St
 router.get('/:id/branch-admin-attendance', requirePermission('STUDENT_UPDATE'), StudentController.branchAdminAttendanceStatus);
 router.post('/:id/branch-admin-attendance', requirePermission('STUDENT_UPDATE'), StudentController.registerBranchAdminAttendance);
 
+router.get('/:id/profile-indications', requirePermission('STUDENT_UPDATE'), async (req,res,next) => {
+  try {
+    await require('../services/StudentService').assertReadAccess(req.params.id,await StudentController.writeScope(req));
+    const result=await require('../config/database').query(`SELECT enrollment_id,status,created_at,completed_at
+      FROM registration_indications_email WHERE student_id=$1`,[req.params.id]);
+    res.json({success:true,data:result.rows});
+  } catch(error) { next(error); }
+});
+router.post('/:id/profile-indications', requirePermission('STUDENT_UPDATE'), async (req,res,next) => {
+  try {
+    await require('../services/StudentService').assertReadAccess(req.params.id,await StudentController.writeScope(req));
+    const result=await require('../services/ProfileIndicationsService').send(req.params.id,req.body.enrollmentId,req.user,{profile:true});
+    res.json({success:true,data:result});
+  } catch(error) { next(error); }
+});
+
 // GET /api/students/:id - Obtener estudiante por ID
 router.get('/:id', requirePermission('STUDENT_VIEW'), StudentController.getById);
 router.get('/:id/edit-context', requirePermission('STUDENT_UPDATE'), StudentController.editContext);

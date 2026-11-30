@@ -6,6 +6,52 @@ const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
 }[char]));
 
 class ReceiptService {
+  static async getSchedule(enrollmentId) {
+    if (!enrollmentId) return { practices: [], theory: null };
+    const practices = await db.query(`SELECT a.schedule_date::text date,
+      TO_CHAR(a.start_time,'HH24:MI') start_time,TO_CHAR(a.end_time,'HH24:MI') end_time,
+      cc.code cycle,COALESCE(NULLIF(TRIM(CONCAT(u.first_name,' ',u.last_name)),''),assigned.name,'Por confirmar') instructor
+      FROM course_cycle_schedule_assignments a
+      JOIN course_cycles cc ON cc.id=a.cycle_id
+      LEFT JOIN instructor_profiles ip ON ip.id=a.instructor_id LEFT JOIN users u ON u.id=ip.user_id
+      LEFT JOIN LATERAL (SELECT string_agg(DISTINCT TRIM(CONCAT(au.first_name,' ',au.last_name)),', ') name
+        FROM enrollment_instructor_assignments ea JOIN instructor_profiles ai ON ai.id=ea.instructor_id
+        JOIN users au ON au.id=ai.user_id WHERE ea.enrollment_id=a.enrollment_id AND ea.active=TRUE) assigned ON TRUE
+      WHERE a.enrollment_id=$1 AND a.status='activo'
+      UNION ALL
+      SELECT ps.scheduled_start::date::text date,TO_CHAR(ps.scheduled_start,'HH24:MI') start_time,
+        TO_CHAR(ps.scheduled_end,'HH24:MI') end_time,
+        CASE WHEN ps.appointment_type='EXAM_ONLY' THEN 'Solo examen' ELSE 'Práctica' END cycle,
+        COALESCE(NULLIF(TRIM(CONCAT(u.first_name,' ',u.last_name)),''),'Por confirmar') instructor
+      FROM practical_sessions ps LEFT JOIN instructor_profiles ip ON ip.id=ps.instructor_id
+      LEFT JOIN users u ON u.id=ip.user_id
+      WHERE ps.enrollment_id=$1 AND ps.deleted_at IS NULL AND ps.status NOT IN ('CANCELADA','REPROGRAMADA')
+        AND NOT EXISTS(SELECT 1 FROM course_cycle_schedule_assignments a WHERE a.enrollment_id=ps.enrollment_id
+          AND a.status='activo' AND a.schedule_date=ps.scheduled_start::date AND a.start_time=ps.scheduled_start::time)
+        -- Un cambio del calendario cancela la asignacion anterior; su copia de
+        -- sesion puede seguir PROGRAMADA. No volver a incluirla como independiente.
+        -- Conservar examenes, clases realizadas y sesiones actualizadas despues.
+        AND NOT EXISTS(SELECT 1 FROM course_cycle_schedule_assignments retired
+          WHERE retired.enrollment_id=ps.enrollment_id AND retired.status='cancelado'
+            AND retired.schedule_date=ps.scheduled_start::date
+            AND retired.start_time=ps.scheduled_start::time AND retired.end_time=ps.scheduled_end::time
+            AND retired.updated_at>=COALESCE(ps.updated_at,ps.created_at)
+            AND ps.status IN ('PROGRAMADA','PROXIMA')
+            AND COALESCE(ps.appointment_type,'PRACTICAL_CLASS')='PRACTICAL_CLASS')
+      ORDER BY date,start_time`, [enrollmentId]);
+    const theory = await db.query(`SELECT e.theory_modality modality,
+      TO_CHAR(COALESCE(g.start_time,e.theory_start_time),'HH24:MI') start_time,
+      TO_CHAR(COALESCE(g.end_time,e.theory_end_time),'HH24:MI') end_time,
+      g.start_date::text start_date,g.end_date::text end_date,
+      NULLIF(TRIM(CONCAT(u.first_name,' ',u.last_name)),'') instructor
+      FROM enrollments e LEFT JOIN theory_group_students gs ON gs.enrollment_id=e.id AND gs.active=TRUE
+      LEFT JOIN theory_course_groups g ON g.id=gs.group_id AND g.status<>'cancelado'
+      LEFT JOIN instructor_profiles ip ON ip.id=g.instructor_id LEFT JOIN users u ON u.id=ip.user_id
+      WHERE e.id=$1 ORDER BY g.start_date DESC NULLS LAST LIMIT 1`, [enrollmentId]);
+    return { practices: practices.rows, theory: theory.rows[0] || null };
+  }
+
+
   static async getAll(branchId = null) {
     const result = await db.query(`
       SELECT r.*, pd.amount, pd.payment_method, pd.reference, pd.card_batch, pd.status AS payment_detail_status,

@@ -20,8 +20,8 @@ for(const [now,active] of [['2026-11-25T12:00:00-05:00',false],['2026-11-27T00:0
  view.scheduleReferralStaffSearch('black',0);await runSearch();
  assert(view.referralStaffResults.some(r=>r.discount_benefit==='BLACK_FRIDAY'));
  assert(fields.results.innerHTML.includes('Promo Black Friday'));
- assert(fields.results.innerHTML.includes('Moto $100'));
- assert(fields.results.innerHTML.includes('Carro $156'));
+ assert(fields.results.innerHTML.includes('Moto $99.99'));
+ assert(fields.results.innerHTML.includes('Carro $154.99'));
  assert.equal(/\bdisabled\b/.test(fields.results.innerHTML),!active);
  view.selectReferralStaff('benefit:BLACK_FRIDAY');
  assert.equal(fields.benefitInput.value,active?'BLACK_FRIDAY':'');

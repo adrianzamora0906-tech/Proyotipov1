@@ -20,7 +20,7 @@ export default class QuickRegistrationView extends Component {
     this.catalog=(await apiClient.get(`${endpoint}/catalog`)).data;
     return `<main class="quick-registration">${header}
       <section class="card"><h2>Consultar estudiante</h2><label>Nombre o cédula<input id="qr-search" class="form-input" autocomplete="off" placeholder="Escribe al menos 3 caracteres"></label><div id="qr-search-results"></div></section>
-      <section class="card"><h2>Nueva inscripción</h2><p>${this.catalog.promotionActive?'Black Friday vigente. El pago se registra después en Caja.':'Black Friday disponible del 27 al 29 de noviembre. Aún no se pueden confirmar inscripciones.'}</p>
+      <section class="card"><h2>Nueva inscripción</h2><p>${this.catalog.promotionActive?'Black Friday vigente. El pago se registra después en Caja.':'Black Friday disponible del 27 al 30 de noviembre. Aún no se pueden confirmar inscripciones.'}</p>
       <form id="qr-form"><div class="qr-grid">
       ${[['identification','Cédula','text'],['firstName','Nombres','text'],['lastName','Apellidos','text'],['phone','Teléfono','tel'],['email','Correo del estudiante','email']].map(([name,label,type])=>`<label>${label}<input class="form-input" name="${name}" type="${type}" ${['identification','firstName','lastName'].includes(name)?'required':''} ${name==='identification'?'inputmode="numeric" pattern="[0-9]{10}" maxlength="10"':''}></label>`).join('')}
       <label>Fecha de nacimiento<input class="form-input" name="birthDate" type="date"></label>

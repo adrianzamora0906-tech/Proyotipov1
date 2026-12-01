@@ -48,7 +48,7 @@ import AdminWorkspaceView from "./views/admin/AdminWorkspaceView.js?v=actualizac
 import AdminBranchesView from "./views/admin/AdminBranchesView.js?v=suspender-instructor-20261116";
 import ManagerReportsView from "./views/manager/ManagerReportsView.js?v=periodo-compacto-20261023";
 import AtmAuthorizationView from "./views/admin/AtmAuthorizationView.js?v=registro-nomina-20261120";
-import AdminSettingsView from "./views/admin/AdminSettingsView.js?v=feriados-periodos-20261026";
+import AdminSettingsView from "./views/admin/AdminSettingsView.js?v=holiday-name-20261201";
 import AdminReferralCampaignView from "./views/admin/AdminReferralCampaignView.js";
 import ManagerWorkspaceView from "./views/manager/ManagerWorkspaceView.js";
 import ManagerBranchesView from "./views/manager/ManagerBranchesView.js?v=ventas-punto-lista-20261028";

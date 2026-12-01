@@ -2,7 +2,7 @@ import Component from '../../components/Component.js';
 import SidebarLayout from '../../layouts/SidebarLayout.js';
 import AdminService from '../../services/AdminService.js';
 import { permissionService } from '../../core/auth/PermissionService.js';
-import CourseHolidayPanel from '../../helpers/CourseHolidayPanel.js?v=holiday-practices-20261027';
+import CourseHolidayPanel from '../../helpers/CourseHolidayPanel.js?v=holiday-name-20261130';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sections={
